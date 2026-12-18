@@ -6,7 +6,8 @@
    새로고침 시 리포트가 자동 갱신됩니다. (파일명이 바뀌면 설정표만 수정)
    ============================================================ */
 
-const OUTDOOR_KEY = '최고기온(℃)';
+const OUTDOOR_KEY = '최저기온(℃)';
+const OUTDOOR_LABEL = '실외 최저기온';
 const LC = ['#2D6BFF','#E5484D','#22C55E','#F59E0B','#7C3AED','#0F766E','#BE185D','#0EA5E9','#78716C','#DB2777'];
 const GRID = '#EEF1F6';
 const TEMP_BANDS = [
@@ -17,9 +18,9 @@ let HOLIDAYS = new Set();
 
 /* ✏️ 데이터 파일 설정표 — 데이터팀 파일명을 그대로 적으면 됩니다. (CSV만 지원) */
 const DATA_FILES = {
-  tempHQ:       '3-1.csv',  // 섹션3-1 — 본사 대표(서울 7층) 실내온도
-  tempRegional: '3-2.csv',  // 섹션3-2 — 지역센터 대표(부천) 실내온도
-  tempGachi:    '3-3.csv',  // 섹션3-3 — 가치만드소 대표(광주) 실내온도
+  tempHQ:       '3-1.csv',  // 섹션3-1 — 본사 대표(서울 6층) 실내온도
+  tempRegional: '3-2.csv',  // 섹션3-2 — 지역센터 대표(안동) 실내온도
+  tempGachi:    '3-3.csv',  // 섹션3-3 — 가치만드소 대표(안동) 실내온도
   operHQ:       '4-1.csv',  // 섹션4-1 — 서울 본사 구역별 가동시간
   operNorth:    '4-2.csv',  // 섹션4-2 — 지역센터 북부 가동시간
   operMiddle:   '4-3.csv',  // 섹션4-3 — 지역센터 중부 가동시간
@@ -31,8 +32,8 @@ const DATA_FILES = {
 
 /* ✏️ 공휴일 날짜 — 주말(토·일)은 자동 계산되고, 여기엔 공휴일만 적으면 됩니다.
    해당 날짜의 x축 라벨이 빨간색으로 표시됩니다. (매달 이 줄만 갱신) */
-const PUBLIC_HOLIDAYS = ['2026-10-05', '2026-10-09']; // 개천절 대체공휴일, 한글날
-const INCREASE_MONTHS = { previous:9, current:10 };
+const PUBLIC_HOLIDAYS = [];
+const INCREASE_MONTHS = { previous:10, current:11 };
 
 function isHolidayDate(s){
   const m = String(s ?? '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -122,7 +123,8 @@ function toSeriesMap(rows){
 function toTempSeriesMap(rows){
   const header = rows[0];
   const dateIdx = findCol(header, ['날짜', '일자', 'date'], 0);
-  const outdoorIdx = findCol(header, [OUTDOOR_KEY, '실외최고기온', '최고기온', '최고기온℃', 'outdoor'], 1);
+  const outdoorIdx = findCol(header, [OUTDOOR_KEY, OUTDOOR_LABEL, '최저기온'], -1);
+  if(outdoorIdx < 0) throw new Error('온도 CSV에 실외 최저기온 열이 없습니다.');
   const innerNames = header.filter((_,i) => i !== dateIdx && i !== outdoorIdx);
   const names = [...innerNames, OUTDOOR_KEY];
   const map = {}; names.forEach(n => map[n] = []);
@@ -179,7 +181,7 @@ const temperatureBandPlugin = {
 /* x축: 월 전체 날짜 표시 */
 const X_TICKS = { maxRotation:0, autoSkip:false, font:{size:8}, color:tickColor() };
 
-const TEMP_Y_RANGE = { min:8, max:32, stepSize:2 };
+const TEMP_Y_RANGE = { min:-10, max:30, stepSize:5 };
 
 /* ── 온도 라인 차트 (실외 점선 + 고온·저온 구간) ───────────── */
 function mkTempChart(canvasId, legendId, series){
@@ -193,7 +195,7 @@ function mkTempChart(canvasId, legendId, series){
   }));
   if(series.map[OUTDOOR_KEY]){
     datasets.push({
-      label:'실외 최고기온', data:series.map[OUTDOOR_KEY],
+      label:OUTDOOR_LABEL, data:series.map[OUTDOOR_KEY],
       borderColor:'#111827', backgroundColor:'transparent',
       borderWidth:1.8, borderDash:[5,4], fill:false, spanGaps:false, cubicInterpolationMode:'monotone', pointRadius:0, pointHoverRadius:4
     });
@@ -218,7 +220,7 @@ function mkTempChart(canvasId, legendId, series){
     const lg = document.getElementById(legendId);
     if(lg){
       lg.innerHTML = innerNames.map((n,i)=>`<span><i style="background:${LC[i%LC.length]}"></i>${n}</span>`).join('') +
-        `<span><i style="background:#111827;height:0;border-top:2px dashed #111827;width:18px"></i>실외 최고기온</span>` +
+        `<span><i style="background:#111827;height:0;border-top:2px dashed #111827;width:18px"></i>${OUTDOOR_LABEL}</span>` +
         TEMP_BANDS.map(({ color, label }) =>
           `<span><i style="background:rgba(${color},0.15);border:1px dashed rgba(${color},0.4);width:12px;height:12px;border-radius:2px"></i>${label}</span>`
         ).join('');
